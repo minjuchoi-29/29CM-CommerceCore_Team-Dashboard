@@ -11,7 +11,7 @@ type Props = {
   logoutAction: () => Promise<void>;
 };
 
-type OpenMenu = "pm" | "tools" | "user" | null;
+type OpenMenu = "pm" | "tools" | "priority" | "user" | null;
 
 const ADMIN_EMAILS = (
   process.env.NEXT_PUBLIC_ADMIN_ONLY_EMAILS ??
@@ -39,7 +39,22 @@ const PM_ITEMS = [
   { href: "/data-sources", label: "데이터 소스" },
 ] as const;
 
-const PRIORITY_DASHBOARD_URL = "https://yeolmu.lab.musinsa.io/d/15iiyJXxcDhrPS3t89lb12R5LIDUF48qD";
+// ── Yeolmu 우선순위 대시보드 (분기별) ────────────────────────────────────
+// 최신 분기는 PRIMARY_PRIORITY. 과거 분기는 PREVIOUS_PRIORITIES 배열에 누적.
+// 분기 전환 시: 기존 PRIMARY 를 PREVIOUS 맨 앞으로 이동, 새 분기를 PRIMARY 로 승격.
+const PRIMARY_PRIORITY = {
+  period: "2027-Q1",
+  label: "Q1 우선순위",
+  url: "https://yeolmu.inhouse.musinsa.io/d/1lP6BVVWyqnCVCSUXzMBGHsoNObriWIfg",
+} as const;
+
+const PREVIOUS_PRIORITIES = [
+  {
+    period: "2026-Q4",
+    label: "Q4 우선순위",
+    url: "https://yeolmu.lab.musinsa.io/d/15iiyJXxcDhrPS3t89lb12R5LIDUF48qD",
+  },
+] as const;
 
 export default function SidebarNav({ user, logoutAction }: Props) {
   const pathname = usePathname();
@@ -215,21 +230,75 @@ export default function SidebarNav({ user, logoutAction }: Props) {
           </div>
         </nav>
 
-        {/* 우측 상단 CTA — Yeolmu Q4 우선순위 대시보드. 새 탭. 강조 스타일. */}
-        <a
-          href={PRIORITY_DASHBOARD_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Yeolmu 2026-Q4 과제 우선순위 대시보드 · 새 탭에서 열림"
-          className="hidden shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-[12px] font-bold shadow-sm transition-colors lg:inline-flex"
-          style={{ background: "#173f49", color: "#ffffff", border: "1px solid #173f49" }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#0f2d33"; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "#173f49"; }}
-        >
-          <span aria-hidden style={{ color: "#78d6c6" }}>●</span>
-          Q4 우선순위
-          <span aria-hidden>↗</span>
-        </a>
+        {/* 우측 상단 CTA — 최신 분기 Yeolmu 대시보드 (split button).
+            본문 버튼 = 바로 링크 / 우측 ▾ = 과거 분기 이력 popover. */}
+        <div className="relative hidden shrink-0 lg:block">
+          <div
+            className="flex items-stretch rounded-md shadow-sm"
+            style={{ border: "1px solid #173f49" }}
+          >
+            <a
+              href={PRIMARY_PRIORITY.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Yeolmu ${PRIMARY_PRIORITY.period} 과제 우선순위 대시보드 · 새 탭에서 열림`}
+              className="inline-flex items-center gap-1.5 rounded-l-md px-3 py-2 text-[12px] font-bold transition-colors"
+              style={{ background: "#173f49", color: "#ffffff" }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#0f2d33"; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "#173f49"; }}
+            >
+              <span aria-hidden style={{ color: "#78d6c6" }}>●</span>
+              {PRIMARY_PRIORITY.label}
+              <span aria-hidden>↗</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => toggleMenu("priority")}
+              aria-haspopup="menu"
+              aria-expanded={openMenu === "priority"}
+              aria-label="이전 분기 우선순위 이력"
+              title="이전 분기 우선순위 이력"
+              className="inline-flex items-center rounded-r-md px-2 text-[10px] font-bold transition-colors"
+              style={{ background: "#173f49", color: "#ffffff", borderLeft: "1px solid rgba(120,214,198,0.35)" }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#0f2d33"; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "#173f49"; }}
+            >
+              <span aria-hidden>▾</span>
+            </button>
+          </div>
+          {openMenu === "priority" && (
+            <div
+              role="menu"
+              aria-label="이전 분기 우선순위 이력"
+              className="absolute right-0 top-[calc(100%+8px)] z-[230] w-64 overflow-hidden rounded-xl p-1.5"
+              style={dropdownStyle}
+            >
+              <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-subtle)" }}>
+                이전 이력
+              </div>
+              {PREVIOUS_PRIORITIES.map(p => (
+                <a
+                  key={p.period}
+                  role="menuitem"
+                  href={p.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpenMenu(null)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2.5 text-[12px] font-medium transition-colors"
+                  style={{ color: "var(--text-secondary)" }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--bg-item)"; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+                >
+                  <span className="flex items-baseline gap-1.5">
+                    <span>{p.label}</span>
+                    <span className="text-[10px]" style={{ color: "var(--text-subtle)" }}>{p.period}</span>
+                  </span>
+                  <span aria-hidden style={{ color: "var(--text-subtle)" }}>↗</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
 
         {user && (
           <div className="relative shrink-0">
@@ -251,7 +320,12 @@ export default function SidebarNav({ user, logoutAction }: Props) {
                   <p className="truncate text-[12px] font-semibold" style={{ color: "var(--text-primary)" }}>{user.name}</p>
                   <p className="mt-0.5 truncate text-[10px]" style={{ color: "var(--text-subtle)" }}>{user.email}</p>
                 </div>
-                <a href={PRIORITY_DASHBOARD_URL} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 text-[12px] font-semibold lg:hidden" style={{ color: "#173f49", background: "#e8f1f2", border: "1px solid #bfd2d6" }}>Q4 우선순위 ↗</a>
+                <a href={PRIMARY_PRIORITY.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 text-[12px] font-semibold lg:hidden" style={{ color: "#ffffff", background: "#173f49", border: "1px solid #173f49" }}>{PRIMARY_PRIORITY.label} ↗</a>
+                {PREVIOUS_PRIORITIES.map(p => (
+                  <a key={p.period} href={p.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 text-[12px] font-medium lg:hidden" style={{ color: "var(--text-secondary)" }}>
+                    {p.label} <span className="text-[10px]" style={{ color: "var(--text-subtle)" }}>· {p.period}</span> ↗
+                  </a>
+                ))}
                 <form action={logoutAction}>
                   <button type="submit" className="block w-full rounded-lg px-3 py-2.5 text-left text-[12px] font-medium" style={{ color: "var(--text-muted)" }}>로그아웃</button>
                 </form>
